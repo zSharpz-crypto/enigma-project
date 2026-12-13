@@ -49,7 +49,9 @@ def crib_alignments(ciphertext: str, crib: str) -> list[int]:
     # TODO 1: Slide the crib over the ciphertext. Discard every offset
     # with any plaintext/ciphertext letter collision (Enigma never
     # enciphers a letter to itself). Return sorted zero-based offsets.
-    raise NotImplementedError('TODO 1: crib_alignments')
+    ciphertext, crib = normalize(ciphertext), normalize(crib)
+    return [offset for offset in range(len(ciphertext) - len(crib) + 1)
+            if all(p != c for p, c in zip(crib, ciphertext[offset:]))]
 
 
 class CribMenu:
@@ -89,12 +91,17 @@ class CribMenu:
     def degrees(self) -> dict[str, int]:
         """Count incident edges; a repeated letter may make a useful test letter."""
         # TODO 2: Return the incident edge count for each letter.
-        raise NotImplementedError('TODO 2: CribMenu.degrees')
+        counts = Counter()
+        for _, p, c in self._edges:
+            counts[p] += 1
+            counts[c] += 1
+        return dict(counts)
 
     def suggested_test_letter(self) -> str:
         """Choose a frequently occurring letter in the menu (ties alphabetical)."""
         # TODO 2: Prefer the highest-degree letter; alphabetically on ties.
-        raise NotImplementedError('TODO 2: suggested_test_letter')
+        degrees = self.degrees()
+        return min(degrees, key=lambda letter: (-degrees[letter], letter))
 
 
 def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -> list[tuple[int, ...]]:
