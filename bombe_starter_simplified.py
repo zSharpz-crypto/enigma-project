@@ -117,7 +117,24 @@ def _core_tables(order: tuple[str, str, str], positions: str, last_index: int) -
     #   * for every contact x=0..25, calculate rotor-only transformation
     #     R_i(x) using forward rotor trip, reflector, backward rotor trip
     # Return a list of length last_index+1, each a tuple of 26 indices.
-    raise NotImplementedError('TODO 4: _core_tables')
+    left, middle, right = (Rotor(name, *ROTOR_SPECS[name], position=letter)
+                           for name, letter in zip(order, positions.upper()))
+    reflector = Reflector(REFLECTOR_B)
+    tables = []
+    for _ in range(last_index + 1):
+        right_notch, middle_notch = right.at_notch, middle.at_notch
+        if middle_notch:
+            left.advance()
+        if right_notch or middle_notch:
+            middle.advance()
+        right.advance()
+        table = []
+        for x in range(26):
+            signal = left.forward(middle.forward(right.forward(x)))
+            signal = reflector.reflect(signal)
+            table.append(right.backward(middle.backward(left.backward(signal))))
+        tables.append(tuple(table))
+    return tables
 
 
 def _assign(mapping: dict[str, str], a: str, b: str) -> bool:
@@ -176,7 +193,23 @@ class BombeSimulator:
         # Decrypt from index 0, since stepping before the crib still matters.
         # Return ALL matches as (order_tuple, windows, offset), in exploration
         # order, not just the first match.
-        raise NotImplementedError('TODO 3: search_no_plugboard')
+        if orders is None:
+            orders = permutations(ROTOR_SPECS, 3)
+        if offsets is None:
+            offsets = self.alignments()
+        if positions is None:
+            positions = (''.join(p) for p in product(ALPHABET, repeat=3))
+        positions = list(positions)
+        offsets = list(offsets)
+        matches = []
+        for order in orders:
+            order = tuple(order)
+            for windows in positions:
+                plaintext = make_machine(positions=windows, order=order).process_text(self._ciphertext)
+                for offset in offsets:
+                    if plaintext[offset:offset + len(self._crib)] == self._crib:
+                        matches.append((order, windows, offset))
+        return matches
 
     def propagate(self, menu: CribMenu, order: tuple[str, str, str], positions: str,
                   test_letter: str, guessed_partner: str, max_pairs: int = 10) -> dict:
